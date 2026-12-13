@@ -1,28 +1,54 @@
-# gezi
+# gezi · 网盘助手
 
-一个已经接好自动发布流水线的静态站点仓库。内容放在 `site/`，推到 `main` 即自动上线到 GitHub Pages。
+把散落在聊天记录、网页、文档里的网盘分享链接整理成干净清单：自动识别平台、规范化链接、提取提取码、去重、导出。
+
+在线使用：**https://xiaoyang-plus999.github.io/gezi/**
+备用域名：https://xiaoyang-plus999.github.io/geizi/
+
+## 能干什么
+
+- 一次粘贴一整段文本，自动挑出里面的网盘链接（百度、夸克、阿里、115、天翼、123、蓝奏、迅雷、UC、微云、城通、奶牛、文叔叔、坚果云、OneDrive、Google Drive、MEGA 等 18 个平台）
+- 提取码自动识别：链接参数 `?pwd=`、同一行的「提取码: xxxx」、下一行单独一行的码
+- 链接规范化：去掉 `utm_*`、`spm` 等跟踪参数和 `#` 锚点，只保留 `pwd` 这类有效参数
+- 去重：同一分享链接出现多次只留一条，并补齐缺失的提取码
+- 导出：复制全部、复制 Markdown 表格、导出 CSV（Excel 可直接打开）、导出 JSON
+- 按平台筛选、统计各平台数量
+- 附带油猴脚本 `gezi.user.js`：在任意页面收集网盘链接并一键复制
+
+全部在前端完成，没有后端、没有统计、链接不会离开本机。
+
+## 目录
 
 ```
-gezi/
-├─ site/                   ← 网站根目录（放你的 HTML/CSS/JS/图片）
-│  └─ index.html
-├─ .github/workflows/pages.yml   ← push 后自动部署
-└─ publish.ps1             ← 首次发布脚本
+site/
+├─ index.html      界面
+├─ app.js          交互逻辑（复制/导出/筛选/历史）
+├─ gezi-core.js    解析内核（浏览器 + Node 通用，纯函数）
+└─ gezi.user.js    油猴脚本
+test/core.test.js  18 条单元测试
 ```
 
-## 发布
+## 开发
 
 ```powershell
-cd D:\Documents\deepseek-harness\default-workspace\projects\gezi
-.\publish.ps1
+node test\core.test.js     # 18 passed, 0 failed
 ```
 
-- 有 PAT（`GITHUB_TOKEN` 环境变量或 `.tmp\gh_token.txt`）：自动建仓库并推送。
-- 没有：走 Git Credential Manager，浏览器弹一次授权，授权后自动完成。
-- 也可以直接打开 GitHub Desktop → File → Add local repository → 选这个目录 → Publish repository。
+改完 `site/` 直接推：
 
-发布后地址：`https://<用户名>.github.io/gezi/`（首次需在仓库 Settings → Pages 里把 Source 设为 GitHub Actions）。
+```powershell
+git add -A; git commit -m "update"; git push
+```
 
-## 换内容
+push 后 GitHub Actions 自动部署到 Pages（工作流：`.github/workflows/pages.yml`）。
 
-把真实文件覆盖到 `site/` 下即可，`index.html` 是占位页，可以整个替换。
+## 解析规则摘要
+
+| 场景 | 处理 |
+|---|---|
+| `https://pan.baidu.com/s/1AbC 提取码: 8x2k` | 取到链接 + 码 |
+| `https://pan.quark.cn/s/abc?pwd=qr7t` | 从参数取码，URL 保留 pwd |
+| 链接在上一行、`提取码: m4n6` 单独一行 | 补给上一条 |
+| `...?utm_source=wx&spm=1` | 参数清掉 |
+| 同一链接出现两次 | 合并为一条，码取到的那次 |
+| 非网盘链接 | 丢弃 |
